@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuaca — Wae Kelambu</title>
+  <style>
+    :root {
+      --bg-top: #2c3547;
+      --bg-mid: #232d43;
+      --bg-bottom: #1d2638;
+      --text-main: #ffffff;
+      --text-soft: rgba(255, 255, 255, 0.72);
+      --text-dim: rgba(255, 255, 255, 0.42);
+      --line-green: #8ee69c;
+      --line-cyan: #72e0d1;
+      --card-glass: rgba(255, 255, 255, 0.08);
+    }
+
+    body.theme-clear {
+      --bg-top: #29598a;
+      --bg-mid: #23476e;
+      --bg-bottom: #1a3350;
+    }
+
+    body.theme-cloudy {
+      --bg-top: #3e4b5e;
+      --bg-mid: #323d4e;
+      --bg-bottom: #262f3d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: #0f1522;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      color: var(--text-main);
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+      padding: 20px 20px 36px;
+      transition: background 0.4s ease;
+    }
+
+    .rain-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    body:not(.theme-rain) .rain-layer .drop,
+    body:not(.theme-rain) .rain-layer .ripple {
+      opacity: 0;
+    }
+
+    .cloud {
+      position: absolute;
+      top: -30px;
+      width: 130%;
+      height: 180px;
+      left: -15%;
+      background:
+        radial-gradient(circle at 25% 40%, rgba(160, 175, 195, 0.25), transparent 55%),
+        radial-gradient(circle at 75% 30%, rgba(185, 198, 214, 0.28), transparent 50%);
+      filter: blur(18px);
+    }
+
+    .drop {
+      position: absolute;
+      width: 1.5px;
+      height: 18px;
+      background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.28));
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(-40px); opacity: 0; }
+      20% { opacity: 1; }
+      100% { transform: translateY(460px); opacity: 0; }
+    }
+
+    .ripple {
+      position: absolute;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 50%;
+      transform: scale(0.3);
+      animation: rippleAnim 4s ease-out infinite;
+    }
+
+    @keyframes rippleAnim {
+      0% { transform: scale(0.3); opacity: 0.45; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    .content { position: relative; z-index: 1; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .location { font-size: 28px; font-weight: 500; letter-spacing: -0.3px; }
+
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-bottom: 12px;
+      min-height: 16px;
+    }
+
+    .pm-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-glass);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+
+    .pm-label {
+      font-size: 9px;
+      line-height: 1.05;
+      color: var(--line-green);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .hero { text-align: center; margin-bottom: 92px; }
+    .condition { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+    .sub-temp { font-size: 15px; color: var(--text-soft); margin-bottom: 10px; }
+
+    .main-temp {
+      font-size: 92px;
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -4px;
+      display: inline-flex;
+      align-items: flex-start;
+    }
+
+    .main-temp span {
+      font-size: 26px;
+      font-weight: 400;
+      color: var(--text-soft);
+      margin-top: 12px;
+      letter-spacing: 0;
+    }
+
+    .chart-section { margin-bottom: 20px; }
+    .svg-wrap { width: 100%; height: 76px; overflow: visible; }
+
+    .hours-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      text-align: center;
+      margin-top: 6px;
+      gap: 4px;
+    }
+
+    .hour-item {
+      cursor: pointer;
+      padding: 6px 2px;
+      border-radius: 12px;
+      background: transparent;
+      border: none;
+      color: inherit;
+    }
+
+    .hour-item.active { background: rgba(255, 255, 255, 0.12); }
+    .hour-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+    .hour-label { font-size: 13px; color: var(--text-soft); }
+    .hour-item.active .hour-label { color: var(--text-main); font-weight: 600; }
+
+    .daily-list {
+      margin-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .daily-row {
+      width: 100%;
+      border: none;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 10px 8px;
+      color: inherit;
+      display: grid;
+      grid-template-columns: 52px 1fr 78px 66px;
+      align-items: center;
+      font-size: 16px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .daily-row.past { color: var(--text-dim); }
+    .daily-date { font-variant-numeric: tabular-nums; color: var(--text-soft); }
+    .daily-row.past .daily-date { color: var(--text-dim); }
+    .daily-rain { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-soft); }
+    .daily-temps { display: flex; justify-content: flex-end; gap: 14px; font-variant-numeric: tabular-nums; }
+    .temp-min { color: var(--text-soft); }
+
+    /* Drawer / Modal */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 20;
+    }
+
+    .sheet-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 430px;
+      background: #1a2334;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 20px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 14px; }
+
+    .search-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: #72e0d1;
+      color: #10202b;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .menu-actions { display: flex; flex-direction: column; gap: 10px; }
+  </style>
+</head>
+<body class="theme-rain">
+  <div class="app">
+    <div class="rain-layer" id="rainLayer">
+      <div class="cloud"></div>
+      <div class="ripple" style="width:70px;height:28px;left:12%;top:42%;"></div>
+      <div class="ripple" style="width:90px;height:34px;left:58%;top:46%;animation-delay:1.5s;"></div>
+      <div class="ripple" style="width:55px;height:22px;left:35%;top:50%;animation-delay:2.6s;"></div>
+    </div>
+
+    <div class="content">
+      <header class="header">
+        <div class="location" id="locName">Wae Kelambu</div>
+        <div class="header-actions">
+          <button class="icon-btn" id="openLocationsBtn" title="Kelola Lokasi">＋</button>
+          <button class="icon-btn" id="openMenuBtn" title="Menu & Pengaturan">⋮</button>
+        </div>
+      </header>
+
+      <div class="status-note" id="statusNote">Memuat data cuaca...</div>
+
+      <div class="pm-badge">
+        <div class="pm-label">PM<br>2.5</div>
+        <strong id="pmValue">6</strong>
+      </div>
+
+      <section class="hero">
+        <div class="condition" id="mainCondition">Hujan</div>
+        <div class="sub-temp" id="subTemp">25 ~ 30°C &nbsp; Terasa seperti 27°C</div>
+        <div class="main-temp" id="mainTemp">26<span>°C</span></div>
+      </section>
+
+      <section class="chart-section">
+        <svg class="svg-wrap" viewBox="0 0 360 76" id="tempChart">
+          <defs>
+            <linearGradient id="curveGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#8ee69c" />
+              <stop offset="60%" stop-color="#72e0d1" />
+              <stop offset="100%" stop-color="#c6f59f" />
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="42" x2="360" y2="42" stroke="rgba(255,255,255,0.35)" stroke-dasharray="4 4" />
+          <path id="curvePath" fill="none" stroke="url(#curveGrad)" stroke-width="3" stroke-linecap="round" />
+          <text id="minChartLabel" x="180" y="64" text-anchor="middle" fill="#72e0d1" font-size="13" font-weight="600">25</text>
+          <g id="activeMarker">
+            <line id="markerLine" stroke="rgba(255,255,255,0.5)" stroke-dasharray="3 4" />
+            <circle id="markerCircle" r="14" fill="#d9f7b5" stroke="#5fa86b" stroke-width="2" />
+            <text id="markerText" text-anchor="middle" dy="5" fill="#1d2638" font-size="14" font-weight="700">26</text>
+          </g>
+        </svg>
+        <div class="hours-row" id="hoursRow"></div>
+      </section>
+
+      <section class="daily-list" id="dailyList"></section>
+    </div>
+  </div>
+
+  <!-- Sheet Lokasi -->
+  <div class="sheet-backdrop" id="locationsSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Lokasi Tersimpan</h3>
+        <button class="btn btn-ghost" data-close="locationsSheet">Tutup</button>
+      </div>
+      <div class="search-row">
+        <input type="text" id="citySearchInput" placeholder="Cari kota, mis. Labuan Bajo" />
+        <button class="btn" id="searchCityBtn">Cari</button>
+      </div>
+      <div id="searchResults"></div>
+      <div id="savedLocationsList"></div>
+    </div>
+  </div>
+
+  <!-- Sheet Menu & Detail -->
+  <div class="sheet-backdrop" id="menuSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="sheetTitle">Menu & Pengaturan</h3>
+        <button class="btn btn-ghost" data-close="menuSheet">Tutup</button>
+      </div>
+      <div class="menu-actions" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "cuaca_app_state_v1";
+    const DEFAULT_LOCATIONS = [
+      { name: "Wae Kelambu", lat: -8.496, lon: 119.887 }
+    ];
+
+    const fallbackState = {
+      unit: "C",
+      activeIndex: 0,
+      currentLocation: DEFAULT_LOCATIONS[0],
+      savedLocations: DEFAULT_LOCATIONS,
+      pm25: 6,
+      minToday: 25,
+      maxToday: 30,
+      theme: "theme-rain",
+      hourly: [
+        { time: "Sekarang", temp: 26, cond: "Hujan", feels: 27, icon: "🌧️", theme: "theme-rain" },
+        { time: "02:00", temp: 25, cond: "Berawan", feels: 26, icon: "☁️", theme: "theme-cloudy" },
+        { time: "04:00", temp: 25, cond: "Berawan", feels: 26, icon: "☁️", theme: "theme-cloudy" },
+        { time: "05:42", temp: 25, cond: "Terbit", feels: 25, icon: "🌅", theme: "theme-cloudy" },
+        { time: "06:00", temp: 26, cond: "Cerah", feels: 27, icon: "☀️", theme: "theme-clear" }
+      ],
+      daily: [
+        { date: "26/12", day: "Kemarin", icon: "🌧️", rain: "", min: 26, max: 30, past: true, note: "Hujan ringan merata." },
+        { date: "27/12", day: "Hari ini", icon: "🌧️", rain: "70%", min: 25, max: 30, past: false, note: "Peluang hujan tinggi di malam/dini hari." },
+        { date: "28/12", day: "Besok", icon: "⛈️", rain: "80%", min: 25, max: 29, past: false, note: "Waspada hujan disertai petir." },
+        { date: "29/12", day: "Sel", icon: "🌧️", rain: "70%", min: 25, max: 29, past: false, note: "Udara sejuk dan lembap." }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return raw ? { ...fallbackState, ...raw } : structuredClone(fallbackState);
+      } catch {
+        return structuredClone(fallbackState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function formatTemp(c) {
+      return state.unit === "F" ? Math.round((c * 9) / 5 + 32) : Math.round(c);
+    }
+
+    function codeToMeta(code) {
+      if ([61, 63, 65, 80, 81, 82].includes(code)) return { cond: "Hujan", icon: "🌧️", theme: "theme-rain" };
+      if ([95, 96, 99].includes(code)) return { cond: "Badai Petir", icon: "⛈️", theme: "theme-rain" };
+      if ([0, 1].includes(code)) return { cond: "Cerah", icon: "☀️", theme: "theme-clear" };
+      return { cond: "Berawan", icon: "☁️", theme: "theme-cloudy" };
+    }
+
+    async function fetchWeatherForLocation(loc) {
+      const statusNote = document.getElementById("statusNote");
+      statusNote.textContent = `Memperbarui data untuk ${loc.name}...`;
+      try {
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise&past_days=1&forecast_days=4&timezone=auto`;
+        const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=pm2_5`;
+
+        const [wRes, aqRes] = await Promise.all([fetch(weatherUrl), fetch(aqUrl)]);
+        if (!wRes.ok) throw new Error("API cuaca gagal");
+        const w = await wRes.json();
+        const aq = aqRes.ok ? await aqRes.json() : null;
+
+        const sunriseTime = (w.daily?.sunrise?.[1] || "2026-01-01T05:42").slice(11, 16);
+        const picks = [0, 2, 4, 6, 8];
+        const hourly = picks.map((idx, i) => {
+          const code = w.hourly.weather_code[idx];
+          const meta = codeToMeta(code);
+          const isSunriseSlot = i === 3;
+          return {
+            time: i === 0 ? "Sekarang" : isSunriseSlot ? sunriseTime : (w.hourly.time[idx] || "").slice(11, 16),
+            temp: Math.round(w.hourly.temperature_2m[idx]),
+            feels: Math.round(w.hourly.apparent_temperature[idx]),
+            cond: isSunriseSlot ? "Terbit" : meta.cond,
+            icon: isSunriseSlot ? "🌅" : meta.icon,
+            theme: meta.theme
+          };
+        });
+
+        hourly[0].temp = Math.round(w.current.temperature_2m);
+        hourly[0].feels = Math.round(w.current.apparent_temperature);
+        const curMeta = codeToMeta(w.current.weather_code);
+        hourly[0].cond = curMeta.cond;
+        hourly[0].icon = curMeta.icon;
+        hourly[0].theme = curMeta.theme;
+
+        const labels = ["Kemarin", "Hari ini", "Besok", "Sel"];
+        const daily = (w.daily.time || []).slice(0, 4).map((iso, i) => {
+          const [y, m, d] = iso.split("-");
+          const meta = codeToMeta(w.daily.weather_code[i]);
+          const rainProb = w.daily.precipitation_probability_max[i];
+          return {
+            date: `${d}/${m}`,
+            day: labels[i] || iso,
+            icon: meta.icon,
+            rain: i === 0 ? "" : `${rainProb ?? 0}%`,
+            min: Math.round(w.daily.temperature_2m_min[i]),
+            max: Math.round(w.daily.temperature_2m_max[i]),
+            past: i === 0,
+            note: `${meta.cond} • Peluang hujan ${rainProb ?? 0}%`
+          };
+        });
+
+        state.currentLocation = loc;
+        state.activeIndex = 0;
+        state.hourly = hourly;
+        state.daily = daily;
+        state.minToday = daily[1]?.min ?? 25;
+        state.maxToday = daily[1]?.max ?? 30;
+        state.pm25 = aq?.current?.pm2_5 != null ? Math.round(aq.current.pm2_5) : state.pm25;
+        saveState();
+        renderAll();
+        statusNote.textContent = "Data langsung Open-Meteo";
+      } catch {
+        renderAll();
+        statusNote.textContent = "Mode offline / fallback data tersimpan";
+      }
+    }
+
+    // Rintik hujan
+    const rainLayer = document.getElementById("rainLayer");
+    for (let i = 0; i < 28; i++) {
+      const drop = document.createElement("div");
+      drop.className = "drop";
+      drop.style.left = Math.random() * 100 + "%";
+      drop.style.animationDuration = (0.9 + Math.random() * 0.9) + "s";
+      drop.style.animationDelay = Math.random() * 2 + "s";
+      rainLayer.appendChild(drop);
+    }
+
+    function renderCurve() {
+      const coords = [
+        { x: 36, y: 36 },
+        { x: 108, y: 40 },
+        { x: 180, y: 48 },
+        { x: 252, y: 50 },
+        { x: 324, y: 36 }
+      ];
+      const curvePath = document.getElementById("curvePath");
+      const pathD = `M 0 40 C 20 38, ${coords[0].x} ${coords[0].y}, ${coords[1].x} ${coords[1].y}
+                     S ${coords[2].x} ${coords[2].y}, ${coords[3].x} ${coords[3].y}
+                     S ${coords[4].x} ${coords[4].y}, 360 32`;
+      curvePath.setAttribute("d", pathD);
+
+      const minVal = Math.min(...state.hourly.map(h => h.temp));
+      document.getElementById("minChartLabel").textContent = formatTemp(minVal);
+
+      const active = state.hourly[state.activeIndex] || state.hourly[0];
+      const pt = coords[state.activeIndex] || coords[0];
+
+      document.getElementById("markerCircle").setAttribute("cx", pt.x);
+      document.getElementById("markerCircle").setAttribute("cy", pt.y);
+      const t = document.getElementById("markerText");
+      t.setAttribute("x", pt.x);
+      t.setAttribute("y", pt.y);
+      t.textContent = formatTemp(active.temp);
+
+      const line = document.getElementById("markerLine");
+      line.setAttribute("x1", pt.x);
+      line.setAttribute("y1", pt.y + 16);
+      line.setAttribute("x2", pt.x);
+      line.setAttribute("y2", 76);
+    }
+
+    function renderAll() {
+      const active = state.hourly[state.activeIndex] || state.hourly[0];
+      document.body.className = active.theme || state.theme || "theme-rain";
+      document.getElementById("locName").textContent = state.currentLocation.name;
+      document.getElementById("pmValue").textContent = state.pm25;
+      document.getElementById("mainCondition").textContent = active.cond;
+      document.getElementById("subTemp").innerHTML =
+        `${formatTemp(state.minToday)} ~ ${formatTemp(state.maxToday)}°${state.unit} &nbsp; Terasa seperti ${formatTemp(active.feels)}°${state.unit}`;
+      document.getElementById("mainTemp").innerHTML = `${formatTemp(active.temp)}<span>°${state.unit}</span>`;
+
+      renderCurve();
+
+      const hoursRow = document.getElementById("hoursRow");
+      hoursRow.innerHTML = "";
+      state.hourly.forEach((h, i) => {
+        const btn = document.createElement("button");
+        btn.className = "hour-item" + (i === state.activeIndex ? " active" : "");
+        btn.innerHTML = `<span class="hour-icon">${h.icon}</span><span class="hour-label">${h.time}</span>`;
+        btn.onclick = () => {
+          state.activeIndex = i;
+          saveState();
+          renderAll();
+        };
+        hoursRow.appendChild(btn);
+      });
+
+      const dailyList = document.getElementById("dailyList");
+      dailyList.innerHTML = "";
+      state.daily.forEach(item => {
+        const row = document.createElement("button");
+        row.className = "daily-row" + (item.past ? " past" : "");
+        row.innerHTML = `
+          <span class="daily-date">${item.date}</span>
+          <span>${item.day}</span>
+          <span class="daily-rain">${item.icon} ${item.rain}</span>
+          <span class="daily-temps"><span class="temp-min">${formatTemp(item.min)}</span><span>${formatTemp(item.max)}</span></span>
+        `;
+        row.onclick = () => openDetailSheet(item);
+        dailyList.appendChild(row);
+      });
+    }
+
+    function openDetailSheet(item) {
+      document.getElementById("sheetTitle").textContent = `${item.day} (${item.date})`;
+      document.getElementById("sheetBody").innerHTML = `
+        <div class="list-item"><span>Kondisi</span><strong>${item.icon} ${item.note}</strong></div>
+        <div class="list-item"><span>Suhu Min / Maks</span><strong>${formatTemp(item.min)}° / ${formatTemp(item.max)}°${state.unit}</strong></div>
+      `;
+      document.getElementById("menuSheet").classList.add("open");
+    }
+
+    function renderSavedLocations() {
+      const wrap = document.getElementById("savedLocationsList");
+      wrap.innerHTML = "<p style='margin:10px 0 6px;font-size:13px;opacity:.75'>Tersimpan</p>";
+      state.savedLocations.forEach(loc => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `<span>${loc.name}</span><span>Pilih</span>`;
+        div.onclick = () => {
+          document.getElementById("locationsSheet").classList.remove("open");
+          fetchWeatherForLocation(loc);
+        };
+        wrap.appendChild(div);
+      });
+    }
+
+    document.getElementById("openLocationsBtn").onclick = () => {
+      renderSavedLocations();
+      document.getElementById("locationsSheet").classList.add("open");
+    };
+
+    document.getElementById("searchCityBtn").onclick = async () => {
+      const q = document.getElementById("citySearchInput").value.trim();
+      if (!q) return;
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=id`);
+      const data = await res.json();
+      const box = document.getElementById("searchResults");
+      box.innerHTML = "";
+      (data.results || []).forEach(r => {
+        const loc = { name: r.name, lat: r.latitude, lon: r.longitude };
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `<span>${r.name}, ${r.admin1 || r.country || ""}</span><strong>+ Simpan</strong>`;
+        div.onclick = () => {
+          if (!state.savedLocations.some(x => x.name === loc.name)) {
+            state.savedLocations.push(loc);
+          }
+          saveState();
+          document.getElementById("locationsSheet").classList.remove("open");
+          fetchWeatherForLocation(loc);
+        };
+        box.appendChild(div);
+      });
+    };
+
+    document.getElementById("openMenuBtn").onclick = () => {
+      document.getElementById("sheetTitle").textContent = "Menu & Pengaturan";
+      document.getElementById("sheetBody").innerHTML = `
+        <button class="btn" id="toggleUnitBtn">Satuan: °${state.unit} (Ganti ke °${state.unit === "C" ? "F" : "C"})</button>
+        <button class="btn btn-ghost" id="refreshNowBtn">Refresh Data Sekarang</button>
+        <button class="btn btn-ghost" id="themeRainBtn">Tema: Hujan</button>
+        <button class="btn btn-ghost" id="themeClearBtn">Tema: Cerah</button>
+        <button class="btn btn-ghost" id="resetStateBtn">Reset Pengaturan</button>
+      `;
+      document.getElementById("menuSheet").classList.add("open");
+
+      document.getElementById("toggleUnitBtn").onclick = () => {
+        state.unit = state.unit === "C" ? "F" : "C";
+        saveState();
+        renderAll();
+        document.getElementById("menuSheet").classList.remove("open");
+      };
+      document.getElementById("refreshNowBtn").onclick = () => {
+        document.getElementById("menuSheet").classList.remove("open");
+        fetchWeatherForLocation(state.currentLocation);
+      };
+      document.getElementById("themeRainBtn").onclick = () => {
+        state.hourly[state.activeIndex].theme = "theme-rain";
+        renderAll();
+      };
+      document.getElementById("themeClearBtn").onclick = () => {
+        state.hourly[state.activeIndex].theme = "theme-clear";
+        renderAll();
+      };
+      document.getElementById("resetStateBtn").onclick = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = structuredClone(fallbackState);
+        renderAll();
+        document.getElementById("menuSheet").classList.remove("open");
+      };
+    };
+
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove("open");
+    });
+
+    fetchWeatherForLocation(state.currentLocation);
+  </script>
+</body>
+</html>
